@@ -8,12 +8,15 @@ import cron from "node-cron";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import crypto from "crypto";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { PrismaClient, Role, RelationshipStatus, DoseStatus } from "@prisma/client";
 
 const app = express();
 const prisma = new PrismaClient();
 const PORT = process.env.PORT || 4000;
+const frontendDist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../frontend/dist");
 const JWT_SECRET = process.env.JWT_SECRET;
 if (!JWT_SECRET && process.env.NODE_ENV === "production") {
   throw new Error("JWT_SECRET must be configured in production");
@@ -24,6 +27,7 @@ app.use(helmet());
 app.use(cors({ origin: process.env.CORS_ORIGIN || "http://localhost:5173", credentials: true }));
 app.use(express.json({ limit: "1mb" }));
 app.use(cookieParser());
+app.use(express.static(frontendDist));
 
 const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: true });
 const cookieOptions = { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", maxAge: 7 * 24 * 60 * 60 * 1000 };
@@ -457,7 +461,31 @@ async function detectMissedDoses() {
   }
 }
 
-cron.schedule("*/5 * * * *", detectMissedDoses);
+if (process.env.VERCEL !== "1") cron.schedule("*/5 * * * *", detectMissedDoses);
+
+app.get("/api/cron/missed-doses", async (req, res, next) => {
+  const secret = process.env.CRON_SECRET;
+  if (!secret) return res.status(503).json({ message: "Cron job is not configured" });
+  if (req.headers.authorization !== `Bearer ${secret}`) {
+    return res.status(401).json({ message: "Unauthorized" });
+  }
+
+  try {
+    await detectMissedDoses();
+    res.json({ status: "ok" });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.use((req, res, next) => {
+  if (req.method !== "GET" || req.path === "/api" || req.path.startsWith("/api/") || path.extname(req.path)) {
+    return next();
+  }
+  res.sendFile("index.html", { root: frontendDist }, (error) => {
+    if (error) next(error);
+  });
+});
 
 app.use((error, req, res, next) => {
   console.error(error);
@@ -465,4 +493,8 @@ app.use((error, req, res, next) => {
   res.status(500).json({ message: "An unexpected server error occurred" });
 });
 
-app.listen(PORT, () => console.log(`MediCare API listening on http://localhost:${PORT}`));
+if (process.env.VERCEL !== "1") {
+  app.listen(PORT, () => console.log(`MediCare API listening on http://localhost:${PORT}`));
+}
+
+export default app;

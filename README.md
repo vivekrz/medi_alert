@@ -34,9 +34,8 @@ Demo credentials are created only by the seed command:
 
 ## Security and deployment
 
-- To deploy the backend, open the Render Blueprint flow for `vivekrz/medi_alert` and create the services from `render.yaml`. This provisions the API and PostgreSQL database.
-- In the Vercel frontend project, add `BACKEND_URL` with the deployed Render API URL (for example, `https://your-api-service.onrender.com`) and redeploy. The Vercel API proxy keeps authentication cookies same-origin with the frontend.
-- Set a strong `JWT_SECRET`, production `CORS_ORIGIN`, and serve HTTPS.
+- The Render service builds and serves both the frontend and Express API from one URL, with the existing Render PostgreSQL database. Deploy from the `main` branch using the included Blueprint in `render.yaml`.
+- The Render service applies production Prisma migrations on startup. Set a strong `JWT_SECRET` and keep `DATABASE_URL` private.
+- Free Render web services sleep after 15 minutes without traffic, and free PostgreSQL databases expire after 30 days. The missed-dose job runs only while the web service is awake. This setup is for demos only; do not store real patient data or rely on it for medical reminders.
 - Add a production email provider and persistent push notification delivery service.
 - Password reset links are logged server-side in development because no email provider is configured.
-- The included free-tier blueprint is for demos only: free services can sleep and database availability/retention is limited. Do not store real patient data or rely on its reminders for medical care; choose persistent paid hosting and review applicable privacy/security obligations before real use.

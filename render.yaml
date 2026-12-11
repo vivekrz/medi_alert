@@ -11,9 +11,9 @@ services:
     runtime: node
     plan: free
     region: ohio
-    rootDir: backend
-    buildCommand: npm ci && npx prisma generate
-    startCommand: npx prisma migrate deploy && npm start
+    rootDir: .
+    buildCommand: npm ci && npm run build:fullstack
+    startCommand: npm run db:deploy --workspace backend && npm start --workspace backend
     healthCheckPath: /health
     envVars:
       - key: NODE_ENV
@@ -25,4 +25,4 @@ services:
           name: medi-alert-db
           property: connectionString
       - key: CORS_ORIGIN
-        value: https://frontend-ruddy-tau-92.vercel.app
+        value: https://medi-alert-api-vivekrz.onrender.com
