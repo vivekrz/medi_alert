@@ -17,7 +17,12 @@ export default async function handler(request, response) {
   }
 
   try {
-    const target = new URL(request.url, 'https://vercel.local')
+    const requestUrl = new URL(request.url, 'https://vercel.local')
+    const route = requestUrl.searchParams.get('path')
+    if (!route) return response.status(400).json({ message: 'API route is missing' })
+    requestUrl.searchParams.delete('path')
+    const query = requestUrl.searchParams.toString()
+    const target = `${backendUrl}/api/${route}${query ? `?${query}` : ''}`
     const headers = new Headers()
     for (const name of ['accept', 'content-type', 'cookie', 'origin', 'user-agent']) {
       const value = request.headers[name]
@@ -25,7 +30,7 @@ export default async function handler(request, response) {
     }
 
     const hasBody = !['GET', 'HEAD'].includes(request.method)
-    const upstream = await fetch(`${backendUrl}${target.pathname}${target.search}`, {
+    const upstream = await fetch(target, {
       method: request.method,
       headers,
       ...(hasBody ? { body: await readBody(request), duplex: 'half' } : {}),
