@@ -57,7 +57,7 @@ function Landing() {
   )
 }
 
-function AuthPage({ mode }) {
+function AuthPage({ mode, setUser }) {
   const navigate = useNavigate()
   const [form, setForm] = useState({ name: '', email: '', password: '', confirm: '', role: 'PATIENT' })
   const [error, setError] = useState('')
@@ -71,6 +71,7 @@ function AuthPage({ mode }) {
       const data = mode === 'register'
         ? await api('/auth/register', { method: 'POST', body: JSON.stringify(form) })
         : await api('/auth/login', { method: 'POST', body: JSON.stringify({ email: form.email, password: form.password }) })
+      setUser(data.user)
       navigate(data.user.role === 'PATIENT' ? '/dashboard' : '/caregiver')
     } catch (err) { setError(err.message) } finally { setLoading(false) }
   }
@@ -274,8 +275,8 @@ export default function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/" element={user ? <Navigate to={user.role === 'PATIENT' ? '/dashboard' : '/caregiver'} /> : <Landing />} />
-        <Route path="/login" element={user ? <Navigate to={user.role === 'PATIENT' ? '/dashboard' : '/caregiver'} /> : <AuthPage mode="login" />} />
-        <Route path="/register" element={user ? <Navigate to={user.role === 'PATIENT' ? '/dashboard' : '/caregiver'} /> : <AuthPage mode="register" />} />
+        <Route path="/login" element={user ? <Navigate to={user.role === 'PATIENT' ? '/dashboard' : '/caregiver'} /> : <AuthPage mode="login" setUser={setUser} />} />
+        <Route path="/register" element={user ? <Navigate to={user.role === 'PATIENT' ? '/dashboard' : '/caregiver'} /> : <AuthPage mode="register" setUser={setUser} />} />
         <Route path="/forgot" element={<ForgotPassword />} />
         <Route path="/dashboard" element={<Protected user={user} setUser={setUser}><PatientDashboard /></Protected>} />
         <Route path="/medicines" element={<Protected user={user} setUser={setUser}><Medicines /></Protected>} />
