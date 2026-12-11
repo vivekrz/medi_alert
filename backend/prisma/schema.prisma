@@ -1,0 +1,150 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  PATIENT
+  CAREGIVER
+}
+
+enum RelationshipStatus {
+  PENDING
+  ACCEPTED
+  REVOKED
+}
+
+enum DoseStatus {
+  UPCOMING
+  DUE
+  TAKEN
+  MISSED
+  SKIPPED
+}
+
+model User {
+  id                 String               @id @default(cuid())
+  name               String
+  email              String               @unique
+  passwordHash       String
+  role               Role
+  timezone           String               @default("UTC")
+  avatarUrl          String?
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+  patientProfile     PatientProfile?
+  medicines          Medicine[]
+  dosesConfirmed     DoseConfirmation[]
+  notifications      Notification[]
+  sentInvitations    CaregiverRelationship[] @relation("Inviter")
+  caregiverLinks     CaregiverRelationship[] @relation("Caregiver")
+  patientLinks       CaregiverRelationship[] @relation("Patient")
+  passwordResets     PasswordResetToken[]
+}
+
+model PatientProfile {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  phone     String?
+  dateOfBirth DateTime?
+  address   String?
+  gracePeriodMinutes Int @default(30)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model CaregiverRelationship {
+  id        String             @id @default(cuid())
+  patientId String
+  caregiverId String
+  invitedById String
+  status    RelationshipStatus @default(PENDING)
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+  patient   User               @relation("Patient", fields: [patientId], references: [id], onDelete: Cascade)
+  caregiver User               @relation("Caregiver", fields: [caregiverId], references: [id], onDelete: Cascade)
+  invitedBy User               @relation("Inviter", fields: [invitedById], references: [id])
+  @@unique([patientId, caregiverId])
+}
+
+model Medicine {
+  id               String              @id @default(cuid())
+  patientId        String
+  name             String
+  dosageAmount     String
+  dosageUnit       String
+  instructions     String?
+  prescribingDoctor String?
+  notes            String?
+  startDate        DateTime
+  endDate          DateTime?
+  archived         Boolean             @default(false)
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+  patient          User                @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  schedules        MedicationSchedule[]
+}
+
+model MedicationSchedule {
+  id        String          @id @default(cuid())
+  medicineId String
+  timesJson String
+  frequency String
+  active    Boolean         @default(true)
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+  medicine  Medicine        @relation(fields: [medicineId], references: [id], onDelete: Cascade)
+  doses     ScheduledDose[]
+}
+
+model ScheduledDose {
+  id            String             @id @default(cuid())
+  scheduleId    String
+  scheduledAt   DateTime
+  status        DoseStatus         @default(UPCOMING)
+  skipReason    String?
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+  schedule      MedicationSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  confirmations DoseConfirmation[]
+  notifications Notification[]
+  @@unique([scheduleId, scheduledAt])
+}
+
+model DoseConfirmation {
+  id        String       @id @default(cuid())
+  doseId    String
+  userId    String
+  confirmedAt DateTime   @default(now())
+  note      String?
+  dose      ScheduledDose @relation(fields: [doseId], references: [id], onDelete: Cascade)
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Notification {
+  id        String       @id @default(cuid())
+  userId    String
+  doseId    String?
+  type      String
+  title     String
+  message   String
+  read      Boolean      @default(false)
+  acknowledged Boolean   @default(false)
+  createdAt DateTime     @default(now())
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dose      ScheduledDose? @relation(fields: [doseId], references: [id], onDelete: Cascade)
+  @@unique([userId, doseId, type])
+}
+
+model PasswordResetToken {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
