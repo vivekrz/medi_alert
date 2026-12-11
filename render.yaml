@@ -12,7 +12,7 @@ services:
     plan: free
     region: ohio
     rootDir: .
-    buildCommand: npm ci && npm run build:fullstack
+    buildCommand: npm ci --include=dev && npm run build:fullstack
     startCommand: npm run db:deploy --workspace backend && npm start --workspace backend
     healthCheckPath: /health
     envVars:
