@@ -14,7 +14,10 @@ import { PrismaClient, Role, RelationshipStatus, DoseStatus } from "@prisma/clie
 const app = express();
 const prisma = new PrismaClient();
 const PORT = process.env.PORT || 4000;
-const JWT_SECRET = process.env.JWT_SECRET || "development-secret-change-me";
+const JWT_SECRET = process.env.JWT_SECRET;
+if (!JWT_SECRET && process.env.NODE_ENV === "production") {
+  throw new Error("JWT_SECRET must be configured in production");
+}
 
 app.use(helmet());
 app.use(cors({ origin: process.env.CORS_ORIGIN || "http://localhost:5173", credentials: true }));
@@ -145,6 +148,8 @@ app.post("/api/auth/reset-password", authLimiter, validate(z.object({
     res.json({ message: "Password has been reset" });
   } catch (error) { next(error); }
 });
+
+app.get("/health", (req, res) => res.json({ status: "ok" }));
 
 app.use("/api", auth);
 

@@ -1,0 +1,28 @@
+databases:
+  - name: medi-alert-db
+    databaseName: medi_alert
+    user: medi_alert
+    plan: free
+    region: ohio
+
+services:
+  - type: web
+    name: medi-alert-api-vivekrz
+    runtime: node
+    plan: free
+    region: ohio
+    rootDir: backend
+    buildCommand: npm ci && npx prisma generate
+    startCommand: npx prisma migrate deploy && npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: medi-alert-db
+          property: connectionString
+      - key: CORS_ORIGIN
+        value: https://frontend-ruddy-tau-92.vercel.app
